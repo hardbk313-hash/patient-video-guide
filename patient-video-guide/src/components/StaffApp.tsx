@@ -14,9 +14,10 @@ import {
   warmAppShell,
 } from "@/lib/offline";
 import { clearStaffToken, endStaffVisit, setStaffToken, staffFetch } from "@/lib/staff-client";
+import { appHref, isStaticEdition } from "@/lib/site";
 import type { Catalog, ContentItem, FaqItem } from "@/lib/types";
 
-type Session = { ready: boolean; authenticated: boolean };
+type Session = { ready: boolean; authenticated: boolean; needsSetup?: boolean };
 
 const emptyForm = {
   id: "",
@@ -45,7 +46,7 @@ export function StaffApp() {
     try {
       const response = await staffFetch("/api/staff/session", { cache: "no-store" });
       const data = (await response.json()) as Session;
-      setSession({ ready: data.ready, authenticated: false });
+      setSession({ ready: data.ready, authenticated: false, needsSetup: data.needsSetup });
       setOnline(true);
     } catch {
       setOnline(false);
@@ -79,7 +80,7 @@ export function StaffApp() {
       if (!event.persisted) return;
       clearStaffToken();
       setCatalog(null);
-      setSession((current) => ({ ready: current?.ready ?? true, authenticated: false }));
+      setSession((current) => ({ ready: current?.ready ?? true, authenticated: false, needsSetup: current?.needsSetup }));
     };
     window.addEventListener("online", sync);
     window.addEventListener("offline", sync);
@@ -122,7 +123,7 @@ export function StaffApp() {
 
   async function returnToPatients() {
     await endStaffVisit();
-    window.location.href = "/";
+    window.location.href = appHref("/");
   }
 
   if (!session) {
@@ -139,7 +140,7 @@ export function StaffApp() {
     return (
       <main className="app-shell">
         <div className="wrap">
-          <a className="back-btn" href="/">＜ 患者画面にもどる</a>
+          <a className="back-btn" href={appHref("/")}>＜ 患者画面にもどる</a>
           <h1 className="page-title">資料の登録（職員用）</h1>
           <p className="notice">職員用パスワードがまだ設定されていません。設定が終わるまで、この画面は使えません。</p>
         </div>
@@ -147,14 +148,18 @@ export function StaffApp() {
     );
   }
 
+  if (session.needsSetup) {
+    return <StaffPasswordSetup onDone={() => setSession({ ready: true, authenticated: false, needsSetup: false })} />;
+  }
+
   if (!session.authenticated) {
     return (
       <main className="app-shell">
         <div className="wrap">
-          <a className="back-btn" href="/">＜ 患者画面にもどる</a>
+          <a className="back-btn" href={appHref("/")}>＜ 患者画面にもどる</a>
           <h1 className="page-title">資料の登録（職員用）</h1>
           <p className="page-sub">職員用パスワードを入力してください</p>
-          {!online ? <p className="offline-banner">オフラインです。ログインにはインターネット接続が必要です。</p> : null}
+          {!online && !isStaticEdition() ? <p className="offline-banner">オフラインです。ログインにはインターネット接続が必要です。</p> : null}
           <form className="staff-card" onSubmit={login} autoComplete="off">
             <label className="field">
               パスワード
@@ -176,8 +181,54 @@ export function StaffApp() {
           <button className="ghost-btn" onClick={logout}>ログアウト</button>
         </div>
         <h1 className="page-title">資料の登録（職員用）</h1>
-        <p className={online ? "status-ok" : "offline-banner"}>{online ? "オンラインです" : "オフラインです。登録や変更は接続後に行ってください。"}</p>
+        <p className={online || isStaticEdition() ? "status-ok" : "offline-banner"}>
+          {isStaticEdition() ? "この端末に保存しています" : online ? "オンラインです" : "オフラインです。登録や変更は接続後に行ってください。"}
+        </p>
         {catalog ? <StaffBody catalog={catalog} online={online} onReload={refreshCatalog} /> : <p className="notice">一覧を読み込んでいます…</p>}
+      </div>
+    </main>
+  );
+}
+
+function StaffPasswordSetup({ onDone }: { onDone: () => void }) {
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [error, setError] = useState("");
+
+  async function setup(event: FormEvent) {
+    event.preventDefault();
+    setError("");
+    const response = await staffFetch("/api/staff/setup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password, confirmPassword }),
+    });
+    const data = (await response.json().catch(() => ({}))) as { error?: string };
+    if (!response.ok) {
+      setError(data.error || "パスワードを設定できませんでした。");
+      return;
+    }
+    onDone();
+  }
+
+  return (
+    <main className="app-shell">
+      <div className="wrap">
+        <a className="back-btn" href={appHref("/")}>＜ 患者画面にもどる</a>
+        <h1 className="page-title">資料の登録（職員用）</h1>
+        <p className="page-sub">初回職員パスワードの設定</p>
+        <form className="staff-card" onSubmit={setup} autoComplete="off">
+          <label className="field">
+            パスワード
+            <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" minLength={8} required />
+          </label>
+          <label className="field">
+            パスワード（確認）
+            <input type="password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} autoComplete="new-password" minLength={8} required />
+          </label>
+          {error ? <p className="notice">{error}</p> : null}
+          <button className="solid-btn" type="submit">パスワードを設定する</button>
+        </form>
       </div>
     </main>
   );
@@ -192,7 +243,7 @@ function PasswordManager({ online }: { online: boolean }) {
   async function changePassword(event: FormEvent) {
     event.preventDefault();
     setMessage("");
-    if (!online) {
+    if (!online && !isStaticEdition()) {
       setMessage("パスワードの変更にはインターネット接続が必要です。");
       return;
     }
@@ -517,7 +568,7 @@ function ContentManager({ catalog, online, onReload }: { catalog: Catalog; onlin
 
         {message ? <p className="notice">{message}</p> : null}
         <div className="row">
-          <button className="solid-btn" type="submit" disabled={!online}>{form.id ? "更新する" : "登録する"}</button>
+          <button className="solid-btn" type="submit" disabled={!online && !isStaticEdition()}>{form.id ? "更新する" : "登録する"}</button>
           <button className="ghost-btn" type="button" onClick={() => setForm(emptyForm)}>入力を消す</button>
         </div>
       </form>
@@ -532,7 +583,7 @@ function ContentManager({ catalog, online, onReload }: { catalog: Catalog; onlin
             </div>
             <div className="row">
               <button className="ghost-btn" type="button" onClick={() => edit(item)}>編集</button>
-              <button className="danger-btn" type="button" disabled={!online} onClick={() => remove(item.id)}>削除</button>
+              <button className="danger-btn" type="button" disabled={!online && !isStaticEdition()} onClick={() => remove(item.id)}>削除</button>
             </div>
           </div>
         ))}
@@ -566,15 +617,15 @@ function DepartmentManager({ catalog, online, onReload }: { catalog: Catalog; on
       <h2>診療科の管理</h2>
       <form className="row" onSubmit={add}>
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="例：外科" />
-        <button className="solid-btn" disabled={!online}>追加</button>
+        <button className="solid-btn" disabled={!online && !isStaticEdition()}>追加</button>
       </form>
       {catalog.departments.map((department, index) => (
         <div className="item-row" key={department.id}>
           <input defaultValue={department.name} onBlur={(e) => rename(department.id, e.target.value, department.sortOrder)} />
           <div className="row">
-            <button className="ghost-btn" type="button" disabled={!online} onClick={() => move(index, -1)}>上へ</button>
-            <button className="ghost-btn" type="button" disabled={!online} onClick={() => move(index, 1)}>下へ</button>
-            <button className="danger-btn" type="button" disabled={!online} onClick={async () => {
+            <button className="ghost-btn" type="button" disabled={!online && !isStaticEdition()} onClick={() => move(index, -1)}>上へ</button>
+            <button className="ghost-btn" type="button" disabled={!online && !isStaticEdition()} onClick={() => move(index, 1)}>下へ</button>
+            <button className="danger-btn" type="button" disabled={!online && !isStaticEdition()} onClick={async () => {
               const response = await staffFetch(`/api/staff/departments/${department.id}`, { method: "DELETE" });
               if (!response.ok) alert((await response.json()).error || "削除できませんでした。");
               await onReload();
@@ -607,8 +658,8 @@ function CategoryManager({ catalog, online, onReload }: { catalog: Catalog; onli
         <div className="item-row" key={category.id}>
           <input defaultValue={category.name} onBlur={(e) => rename(category.id, e.target.value, category.sortOrder)} />
           <div className="row">
-            <button className="ghost-btn" type="button" disabled={!online} onClick={() => move(index, -1)}>上へ</button>
-            <button className="ghost-btn" type="button" disabled={!online} onClick={() => move(index, 1)}>下へ</button>
+            <button className="ghost-btn" type="button" disabled={!online && !isStaticEdition()} onClick={() => move(index, -1)}>上へ</button>
+            <button className="ghost-btn" type="button" disabled={!online && !isStaticEdition()} onClick={() => move(index, 1)}>下へ</button>
           </div>
         </div>
       ))}
@@ -654,7 +705,7 @@ function FaqManager({ catalog, online, onReload }: { catalog: Catalog; online: b
         </label>
         <label className="field">表示順<input type="number" value={form.sortOrder} onChange={(e) => setForm({ ...form, sortOrder: Number(e.target.value) })} /></label>
         <label className="row"><input type="checkbox" checked={form.published} onChange={(e) => setForm({ ...form, published: e.target.checked })} /> 公開する</label>
-        <button className="solid-btn" disabled={!online}>{form.id ? "質問を更新" : "質問を追加"}</button>
+        <button className="solid-btn" disabled={!online && !isStaticEdition()}>{form.id ? "質問を更新" : "質問を追加"}</button>
       </form>
       {catalog.faqs.map((item) => (
         <div className="item-row" key={item.id}>
@@ -664,7 +715,7 @@ function FaqManager({ catalog, online, onReload }: { catalog: Catalog; online: b
           </div>
           <div className="row">
             <button className="ghost-btn" type="button" onClick={() => edit(item)}>編集</button>
-            <button className="danger-btn" type="button" disabled={!online} onClick={async () => {
+            <button className="danger-btn" type="button" disabled={!online && !isStaticEdition()} onClick={async () => {
               await staffFetch(`/api/staff/faqs/${item.id}`, { method: "DELETE" });
               await onReload();
             }}>削除</button>

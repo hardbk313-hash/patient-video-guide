@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev --hostname 127.0.0.1 --port 43123",
     "build": "next build && node scripts/migrate.mjs",
+    "build:pages": "vite build --config vite.pages.config.ts && node scripts/finish-pages-build.mjs",
     "start": "next start --hostname 127.0.0.1 --port 43123",
     "typecheck": "tsc --noEmit"
   },
@@ -20,6 +21,8 @@
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "typescript": "^5.9.3"
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.6"
   }
 }

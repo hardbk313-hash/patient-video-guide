@@ -10,6 +10,7 @@ import {
   recordView,
   saveLocalFile,
 } from "@/lib/offline";
+import { appHref, isStaticEdition, readAppPath, withBase } from "@/lib/site";
 import type { Catalog, Category, ContentItem } from "@/lib/types";
 import { BedIcon, ExamIcon, FaqIcon, HomeIcon, PdfIcon, SurgeryIcon } from "./Icons";
 
@@ -24,13 +25,18 @@ function iconFor(slug: string) {
 function usePath() {
   const [path, setPath] = useState("/");
   useEffect(() => {
-    const sync = () => setPath(window.location.pathname);
+    const sync = () => setPath(readAppPath());
     sync();
     window.addEventListener("popstate", sync);
-    return () => window.removeEventListener("popstate", sync);
+    window.addEventListener("hashchange", sync);
+    return () => {
+      window.removeEventListener("popstate", sync);
+      window.removeEventListener("hashchange", sync);
+    };
   }, []);
   const go = (next: string) => {
-    window.history.pushState({}, "", next);
+    if (isStaticEdition()) window.location.hash = next;
+    else window.history.pushState({}, "", withBase(next));
     setPath(next);
     window.scrollTo(0, 0);
   };
@@ -133,7 +139,7 @@ function HomeScreen({ catalog, go }: { catalog: Catalog; go: (path: string) => v
         ))}
       </div>
       <div className="staff-link-row">
-        <a className="staff-link" href="/staff">
+        <a className="staff-link" href={appHref("/staff")}>
           資料の登録（職員用）
         </a>
       </div>
@@ -286,19 +292,31 @@ function VideoBlock({ item, offline }: { item: ContentItem; offline: boolean }) 
           if (!cancelled) setSrc(objectUrl);
           return;
         }
+        if (isStaticEdition()) {
+          if (item.id === "item-femur" || item.videoFileId === "media-sample-femur") {
+            setSrc(withBase("/seed/sample.mp4"));
+            return;
+          }
+          setMessage("この動画は、まだこの端末に保存されていません。職員にお声がけください。");
+          return;
+        }
         if (offline) {
           setMessage("この動画は、まだこの端末に保存されていません。職員にお声がけください。");
           return;
         }
-        setSrc(`/api/media/${item.videoFileId}`);
+        setSrc(withBase(`/api/media/${item.videoFileId}`));
         return;
       }
       if (item.id === "item-femur") {
+        if (isStaticEdition()) {
+          setSrc(withBase("/seed/sample.mp4"));
+          return;
+        }
         if (offline) {
           setMessage("この動画は、まだこの端末に保存されていません。職員にお声がけください。");
           return;
         }
-        setSrc("/seed/sample.mp4");
+        setSrc(withBase("/seed/sample.mp4"));
         return;
       }
       if (item.videoKind === "url" && item.videoUrl) {
@@ -386,8 +404,12 @@ function PdfAction({ item, offline }: { item: ContentItem; offline: boolean }) {
           setReady(true);
           return;
         }
+        if (isStaticEdition()) {
+          setReady(true);
+          return;
+        }
         if (!offline) {
-          setHref(`/api/media/${item.pdfFileId}`);
+          setHref(withBase(`/api/media/${item.pdfFileId}`));
           setReady(true);
           return;
         }
@@ -456,11 +478,15 @@ function PdfScreen({
           setHref(objectUrl);
           return;
         }
+        if (isStaticEdition()) {
+          setMessage("このPDFは、まだこの端末に保存されていません。職員にお声がけください。");
+          return;
+        }
         if (offline) {
           setMessage("このPDFは、まだこの端末に保存されていません。職員にお声がけください。");
           return;
         }
-        setHref(`/api/media/${item!.pdfFileId}`);
+        setHref(withBase(`/api/media/${item!.pdfFileId}`));
         return;
       }
       if (item!.pdfKind === "url" && item!.pdfUrl) {

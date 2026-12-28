@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect } from "react";
+import { withBase } from "@/lib/site";
 
 export function RegisterSW() {
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
-    navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+    const scope = withBase("/");
+    navigator.serviceWorker.register(withBase("/sw.js"), { scope }).catch(() => undefined);
   }, []);
   return null;
 }

@@ -1,3 +1,6 @@
+import { isStaticEdition } from "./site";
+import { clearStaticSession, staticApiFetch } from "./static-api";
+
 let staffToken = "";
 
 export function setStaffToken(token: string) {
@@ -13,6 +16,7 @@ export function clearStaffToken() {
 }
 
 export async function staffFetch(input: RequestInfo | URL, init: RequestInit = {}) {
+  if (isStaticEdition()) return staticApiFetch(input, init);
   const headers = new Headers(init.headers);
   if (staffToken) headers.set("Authorization", `Bearer ${staffToken}`);
   return fetch(input, { ...init, headers, cache: "no-store", credentials: "same-origin" });
@@ -21,6 +25,10 @@ export async function staffFetch(input: RequestInfo | URL, init: RequestInit = {
 export async function endStaffVisit() {
   const token = staffToken;
   clearStaffToken();
+  if (isStaticEdition()) {
+    clearStaticSession();
+    return;
+  }
   try {
     await fetch("/api/staff/logout", {
       method: "POST",

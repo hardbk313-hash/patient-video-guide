@@ -1,7 +1,9 @@
+import { isStaticEdition, withBase } from "./site";
+import { loadStaticCatalog, recordStaticView } from "./static-store";
 import type { Catalog } from "./types";
 
 const DB_NAME = "patient-guide-offline";
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
 export type CachedMedia = {
   id: string;
@@ -14,7 +16,7 @@ export type CachedMedia = {
   role?: "video" | "pdf";
 };
 
-function openDb(): Promise<IDBDatabase> {
+export function openOfflineDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
     request.onupgradeneeded = () => {
@@ -22,10 +24,16 @@ function openDb(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains("catalog")) db.createObjectStore("catalog");
       if (!db.objectStoreNames.contains("media")) db.createObjectStore("media", { keyPath: "id" });
       if (!db.objectStoreNames.contains("pendingViews")) db.createObjectStore("pendingViews", { autoIncrement: true });
+      if (!db.objectStoreNames.contains("staticCatalog")) db.createObjectStore("staticCatalog");
+      if (!db.objectStoreNames.contains("staticMeta")) db.createObjectStore("staticMeta");
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
+}
+
+function openDb(): Promise<IDBDatabase> {
+  return openOfflineDb();
 }
 
 function txDone(tx: IDBTransaction): Promise<void> {
@@ -115,7 +123,16 @@ function isCatalog(value: unknown): value is Catalog {
 }
 
 export async function fetchCatalogOnline(): Promise<Catalog> {
-  const response = await fetch("/api/catalog", { cache: "no-store", credentials: "same-origin" });
+  if (isStaticEdition()) {
+    const catalog = await loadStaticCatalog(false);
+    try {
+      await saveCatalog(catalog);
+    } catch {
+      // The static catalog is already stored on this device.
+    }
+    return catalog;
+  }
+  const response = await fetch(withBase("/api/catalog"), { cache: "no-store", credentials: "same-origin" });
   if (!response.ok) throw new Error("catalog");
   const catalog = (await response.json()) as Catalog;
   if (!isCatalog(catalog)) throw new Error("catalog");
@@ -143,7 +160,9 @@ export async function loadCatalogPreferNetwork(): Promise<{ catalog: Catalog; of
 }
 
 export async function downloadMediaToDevice(id: string, role: "video" | "pdf", contentId: string): Promise<void> {
-  const response = await fetch(`/api/media/${id}`);
+  const response = isStaticEdition()
+    ? await getMedia(id).then((media) => (media ? new Response(media.blob, { headers: { "Content-Type": media.mime } }) : new Response("missing", { status: 404 })))
+    : await fetch(withBase(`/api/media/${id}`));
   if (!response.ok) throw new Error("download");
   const blob = await response.blob();
   const mime = response.headers.get("content-type") || blob.type || "application/octet-stream";
@@ -190,6 +209,7 @@ export async function queueView(itemId: string, visitId: string): Promise<void> 
 }
 
 export async function flushPendingViews(): Promise<void> {
+  if (isStaticEdition()) return;
   if (typeof navigator !== "undefined" && !navigator.onLine) return;
   const db = await openDb();
   const read = db.transaction("pendingViews", "readonly");
@@ -231,6 +251,10 @@ export function newVisitId(): string {
 }
 
 export async function recordView(itemId: string, visitId: string): Promise<void> {
+  if (isStaticEdition()) {
+    await recordStaticView(itemId, visitId);
+    return;
+  }
   try {
     if (typeof navigator !== "undefined" && !navigator.onLine) {
       await queueView(itemId, visitId);
@@ -253,7 +277,7 @@ export async function warmAppShell(paths: string[]): Promise<void> {
   await Promise.all(
     paths.map(async (path) => {
       try {
-        const response = await fetch(path, { credentials: "same-origin" });
+        const response = await fetch(withBase(path), { credentials: "same-origin" });
         if (response.ok) await cache.put(path, response.clone());
       } catch {
         // keep going

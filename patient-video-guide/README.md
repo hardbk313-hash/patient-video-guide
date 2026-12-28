@@ -36,6 +36,12 @@ npm run dev
 
 ローカルでは、`DATABASE_URL` が無い場合に組み込みのデータベースを使います。職員用パスワードを固定する場合は、起動時に `STAFF_ADMIN_PASSWORD` を設定してください。実際のパスワードはリポジトリに入れず、`.env` などの Git 管理外の場所に置いてください。
 
+## GitHub Pages 版
+
+ブラウザだけで動く公開版は https://hardbk313-hash.github.io/patient-video-guide/ です。資料、アップロードした動画とPDF、職員用パスワード、視聴回数は、その端末のブラウザ内に保存されます。サーバーやデータベースは使いません。初回に職員画面を開くと、その端末用の職員パスワードを設定します。
+
+院内サーバー版は、Docker と PostgreSQL で複数の端末が同じ資料を共有します。GitHub Pages 版は、サーバーを置かずに画面と操作を確認するための版です。
+
 ## 院内サーバーへの設置
 
 院内のサーバーへ Docker で設置する手順は [docs/onprem-deployment-guide.md](docs/onprem-deployment-guide.md) にあります。`Dockerfile`、`docker-compose.yml`、`.env.example` を同梱しています。
