@@ -1,0 +1,9 @@
+# 院内のリバースプロキシ例です。
+# iPad のホーム画面追加とオフライン保存には、信頼された HTTPS が必要です。
+# hospital.crt と hospital.key は、院内認証局が発行した証明書に置き換えてください。
+
+patient-guide.example.local {
+	tls /certs/hospital.crt /certs/hospital.key
+	encode gzip
+	reverse_proxy 127.0.0.1:8080
+}

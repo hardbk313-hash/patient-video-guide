@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+node_modules/
+.next/
+out/
+dist/
+coverage/
+.pglite/
+.local-staff-password
+uploads/
+data/uploads/
+*.log
+*.tsbuildinfo
+.DS_Store
+public/__cursor/assets/
