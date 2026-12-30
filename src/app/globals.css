@@ -127,7 +127,7 @@ a { color: inherit; }
 }
 
 .dept-characters {
-  height: 128px;
+  height: 186px;
 }
 
 .dept-hero .home-speech {
@@ -138,7 +138,7 @@ a { color: inherit; }
   .home-characters { height: 250px; }
   .home-hero { margin-bottom: 24px; }
   .home-speech { padding: 14px 24px; }
-  .dept-characters { height: 150px; }
+  .dept-characters { height: 218px; }
   .dept-hero { margin-bottom: 20px; }
 }
 
@@ -472,6 +472,6 @@ a { color: inherit; }
   .home-characters { height: 148px; }
   .home-hero { margin-bottom: 14px; }
   .home-speech { font-size: 1.12rem; padding: 10px 14px; }
-  .dept-characters { height: 120px; }
+  .dept-characters { height: 174px; }
   .dept-hero { margin: 6px 0 12px; }
 }
