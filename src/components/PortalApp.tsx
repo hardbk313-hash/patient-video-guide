@@ -128,7 +128,10 @@ function HomeScreen({ catalog, go }: { catalog: Catalog; go: (path: string) => v
   const categories = [...catalog.categories].sort((a, b) => a.sortOrder - b.sortOrder);
   return (
     <>
-      <h1 className="home-title">見たいものを押してください</h1>
+      <div className="home-hero">
+        <GuideCharacters />
+        <h1 className="home-speech">見たいものを押してください</h1>
+      </div>
       <div className="menu-grid">
         {categories.map((category, index) => (
           <button
@@ -153,6 +156,21 @@ function HomeScreen({ catalog, go }: { catalog: Catalog; go: (path: string) => v
 
 function findCategory(catalog: Catalog, slug: string): Category | undefined {
   return catalog.categories.find((category) => category.slug === slug);
+}
+
+function GuideCharacters({ compact = false }: { compact?: boolean }) {
+  return (
+    <picture>
+      <source srcSet={withBase("/images/doctor-nurse.webp")} type="image/webp" />
+      <img
+        className={compact ? "home-characters dept-characters" : "home-characters"}
+        src={withBase("/images/doctor-nurse.png")}
+        alt="医師と看護師のイラスト"
+        width={536}
+        height={560}
+      />
+    </picture>
+  );
 }
 
 function DepartmentScreen({
@@ -182,7 +200,10 @@ function DepartmentScreen({
         ＜ 最初の画面にもどる
       </button>
       <h1 className="page-title">{category.name}</h1>
-      <p className="page-sub">診療科を選んでください</p>
+      <div className="home-hero dept-hero">
+        <GuideCharacters compact />
+        <p className="home-speech">診療科を選んでください</p>
+      </div>
       <div className="choice-list">
         {departments.map((department) => (
           <button
