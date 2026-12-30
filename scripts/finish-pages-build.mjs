@@ -36,7 +36,7 @@ const { readdir } = await import("node:fs/promises");
 const assetFiles = (await readdir(path.join(out, "assets"))).map((file) => `${base}/assets/${file}`);
 
 const sw = `const BASE = ${JSON.stringify(base)};
-const SHELL = "patient-video-guide-shell-v2";
+const SHELL = "patient-video-guide-shell-v3";
 const PRECACHE = ${JSON.stringify([
   `${base}/`,
   `${base}/index.html`,
@@ -48,6 +48,12 @@ const PRECACHE = ${JSON.stringify([
   `${base}/seed/sample.mp4`,
   `${base}/images/doctor-nurse.webp`,
   `${base}/images/doctor-nurse.png`,
+  `${base}/images/doctor-nurse-pointing.webp`,
+  `${base}/images/doctor-nurse-pointing.png`,
+  `${base}/images/pt-pharmacist.webp`,
+  `${base}/images/pt-pharmacist.png`,
+  `${base}/images/reception-radiology.webp`,
+  `${base}/images/reception-radiology.png`,
   ...assetFiles,
 ])};
 

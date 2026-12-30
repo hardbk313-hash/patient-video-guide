@@ -1,4 +1,4 @@
-const SHELL = "patient-guide-shell-v2";
+const SHELL = "patient-guide-shell-v3";
 const MEDIA = "patient-guide-media-v1";
 const PRECACHE = [
   "/",
@@ -11,6 +11,12 @@ const PRECACHE = [
   "/fonts/NotoSansJP.ttf",
   "/images/doctor-nurse.webp",
   "/images/doctor-nurse.png",
+  "/images/doctor-nurse-pointing.webp",
+  "/images/doctor-nurse-pointing.png",
+  "/images/pt-pharmacist.webp",
+  "/images/pt-pharmacist.png",
+  "/images/reception-radiology.webp",
+  "/images/reception-radiology.png",
 ];
 
 self.addEventListener("install", (event) => {

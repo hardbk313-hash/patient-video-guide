@@ -50,6 +50,7 @@ a { color: inherit; }
   flex-direction: column;
   align-items: center;
   margin: 0 0 18px;
+  animation: guide-enter 420ms ease-out both;
 }
 
 .home-characters {
@@ -57,6 +58,8 @@ a { color: inherit; }
   width: auto;
   height: 160px;
   max-width: 100%;
+  transform-origin: 50% 100%;
+  animation: guide-float 3.6s ease-in-out infinite;
 }
 
 .home-speech {
@@ -72,6 +75,8 @@ a { color: inherit; }
   font-size: clamp(1.15rem, 3.2vw, 1.7rem);
   font-weight: 700;
   line-height: 1.45;
+  transform-origin: 50% 0;
+  animation: bubble-pop 300ms cubic-bezier(0.2, 1.35, 0.4, 1) both;
 }
 
 .home-speech::before {
@@ -84,6 +89,37 @@ a { color: inherit; }
   background: white;
   transform: translateX(-50%) rotate(45deg);
   border-radius: 3px;
+  animation: tail-wiggle 520ms ease-in-out 280ms 1;
+}
+
+@keyframes guide-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes guide-float {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-6px) rotate(0.7deg); }
+}
+
+@keyframes bubble-pop {
+  from { opacity: 0; transform: scale(0.86); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes tail-wiggle {
+  0%, 100% { transform: translateX(-50%) rotate(45deg); }
+  40% { transform: translateX(-50%) rotate(38deg); }
+  70% { transform: translateX(-50%) rotate(50deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-hero,
+  .home-characters,
+  .home-speech,
+  .home-speech::before {
+    animation: none;
+  }
 }
 
 .dept-hero {

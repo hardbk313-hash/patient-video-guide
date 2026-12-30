@@ -158,16 +158,67 @@ function findCategory(catalog: Catalog, slug: string): Category | undefined {
   return catalog.categories.find((category) => category.slug === slug);
 }
 
-function GuideCharacters({ compact = false }: { compact?: boolean }) {
+type GuideArt = {
+  webp: string;
+  png: string;
+  alt: string;
+  width: number;
+  height: number;
+};
+
+const HOME_GUIDE: GuideArt = {
+  webp: "/images/doctor-nurse.webp",
+  png: "/images/doctor-nurse.png",
+  alt: "医師と看護師のイラスト",
+  width: 536,
+  height: 560,
+};
+
+const POINTING_GUIDE: GuideArt = {
+  webp: "/images/doctor-nurse-pointing.webp",
+  png: "/images/doctor-nurse-pointing.png",
+  alt: "下を指さしている医師と看護師のイラスト",
+  width: 517,
+  height: 560,
+};
+
+const EXAM_GUIDE: GuideArt = {
+  webp: "/images/reception-radiology.webp",
+  png: "/images/reception-radiology.png",
+  alt: "受付と放射線技師のイラスト",
+  width: 453,
+  height: 560,
+};
+
+const CARE_GUIDE: GuideArt = {
+  webp: "/images/pt-pharmacist.webp",
+  png: "/images/pt-pharmacist.png",
+  alt: "理学療法士と薬剤師のイラスト",
+  width: 516,
+  height: 560,
+};
+
+const ROTATING_GUIDES = [POINTING_GUIDE, EXAM_GUIDE, CARE_GUIDE];
+
+function guideForCategory(category: Category): GuideArt {
+  if (category.id === "cat-surgery") return POINTING_GUIDE;
+  if (category.id === "cat-exam" || category.id === "cat-faq") return EXAM_GUIDE;
+  if (category.id === "cat-admission" || category.id === "cat-pdf") return CARE_GUIDE;
+  let hash = 0;
+  for (const char of category.id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return ROTATING_GUIDES[hash % ROTATING_GUIDES.length];
+}
+
+function GuideCharacters({ compact = false, art = HOME_GUIDE }: { compact?: boolean; art?: GuideArt }) {
   return (
     <picture>
-      <source srcSet={withBase("/images/doctor-nurse.webp")} type="image/webp" />
+      <source srcSet={withBase(art.webp)} type="image/webp" />
       <img
         className={compact ? "home-characters dept-characters" : "home-characters"}
-        src={withBase("/images/doctor-nurse.png")}
-        alt="医師と看護師のイラスト"
-        width={536}
-        height={560}
+        src={withBase(art.png)}
+        alt={art.alt}
+        width={art.width}
+        height={art.height}
       />
     </picture>
   );
@@ -201,7 +252,7 @@ function DepartmentScreen({
       </button>
       <h1 className="page-title">{category.name}</h1>
       <div className="home-hero dept-hero">
-        <GuideCharacters compact />
+        <GuideCharacters compact art={guideForCategory(category)} />
         <p className="home-speech">診療科を選んでください</p>
       </div>
       <div className="choice-list">
