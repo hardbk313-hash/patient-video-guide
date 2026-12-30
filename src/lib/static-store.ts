@@ -1,3 +1,4 @@
+import { normalizeFaqDepartments } from "./faq-departments";
 import { openOfflineDb, saveMedia, getMedia } from "./offline";
 import { withBase } from "./site";
 import type { Catalog, Category, ContentItem, Department, FaqItem } from "./types";
@@ -126,8 +127,12 @@ async function ensureSampleVideo(): Promise<void> {
 
 export async function ensureStaticSeed(): Promise<StaticCatalog> {
   const current = await readCatalog();
-  const catalog = current ?? seedCatalog();
-  if (!current) await writeCatalog(catalog);
+  const catalog = normalizeFaqDepartments(current ?? seedCatalog());
+  const changed =
+    !current ||
+    catalog.departments.length !== current.departments.length ||
+    catalog.faqs.some((faq) => current.faqs.find((row) => row.id === faq.id)?.departmentId !== faq.departmentId);
+  if (changed) await writeCatalog(catalog);
   await ensureSampleVideo();
   return (await readCatalog()) ?? catalog;
 }

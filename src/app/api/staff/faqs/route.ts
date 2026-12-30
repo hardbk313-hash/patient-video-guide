@@ -16,9 +16,9 @@ export async function POST(request: Request) {
   if (!question || !answer) {
     return NextResponse.json({ error: "質問と答えを入力してください。" }, { status: 400 });
   }
-  const departmentId = asText(body?.departmentId, 80) || null;
-  if (departmentId && !(await requireExisting("departments", departmentId))) {
-    return NextResponse.json({ error: "診療科を確認してください。" }, { status: 400 });
+  const departmentId = asText(body?.departmentId, 80);
+  if (!departmentId || !(await requireExisting("departments", departmentId))) {
+    return NextResponse.json({ error: "診療科を選んでください。" }, { status: 400 });
   }
   const id = newId("faq");
   await sql(

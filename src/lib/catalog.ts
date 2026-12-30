@@ -30,7 +30,7 @@ type ContentRow = {
 };
 type FaqRow = {
   id: string;
-  department_id: string | null;
+  department_id: string;
   question: string;
   answer: string;
   sort_order: number;
@@ -112,7 +112,7 @@ export async function loadCatalog(includeUnpublished: boolean): Promise<Catalog>
     faqs: faqs.map(
       (row): FaqItem => ({
         id: row.id,
-        departmentId: row.department_id,
+        departmentId: row.department_id ?? "",
         question: row.question,
         answer: row.answer,
         sortOrder: row.sort_order,

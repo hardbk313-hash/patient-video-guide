@@ -110,10 +110,14 @@ function Screen({
   offline: boolean;
 }) {
   const parts = path.split("/").filter(Boolean);
-  if (parts[0] === "faq") return <FaqScreen catalog={catalog} go={go} />;
+  const faqSlug = catalog.categories.find((category) => category.kind === "faq")?.slug ?? "faq";
+  if (parts[0] === "faq" && parts[1]) return <FaqScreen catalog={catalog} slug={faqSlug} departmentId={parts[1]} go={go} />;
+  if (parts[0] === "faq") return <DepartmentScreen catalog={catalog} slug={faqSlug} go={go} />;
   if (parts[0] === "watch" && parts[1]) return <WatchScreen catalog={catalog} id={parts[1]} go={go} offline={offline} />;
   if (parts[0] === "pdf" && parts[1]) return <PdfScreen catalog={catalog} id={parts[1]} go={go} offline={offline} />;
   if (parts[0] === "c" && parts[1] && parts[2]) {
+    const category = findCategory(catalog, parts[1]);
+    if (category?.kind === "faq") return <FaqScreen catalog={catalog} slug={parts[1]} departmentId={parts[2]} go={go} />;
     return <ListScreen catalog={catalog} slug={parts[1]} departmentId={parts[2]} go={go} />;
   }
   if (parts[0] === "c" && parts[1]) return <DepartmentScreen catalog={catalog} slug={parts[1]} go={go} />;
@@ -130,7 +134,7 @@ function HomeScreen({ catalog, go }: { catalog: Catalog; go: (path: string) => v
           <button
             key={category.id}
             className={`menu-card${index === 0 ? " hero" : ""}`}
-            onClick={() => go(category.kind === "faq" ? "/faq" : `/c/${category.slug}`)}
+            onClick={() => go(`/c/${category.slug}`)}
           >
             {category.publishedCount === 0 ? <span className="badge">準備中</span> : null}
             {iconFor(category.slug)}
@@ -163,11 +167,15 @@ function DepartmentScreen({
   const category = findCategory(catalog, slug);
   if (!category) return <Missing go={go} />;
   if (category.publishedCount === 0) return <Preparing go={go} title={category.name} />;
-  const departments = catalog.departments.filter((department) =>
-    catalog.contents.some(
-      (item) => item.categoryId === category.id && item.departmentId === department.id && item.published,
-    ),
-  );
+  const departments = catalog.departments
+    .filter((department) =>
+      category.kind === "faq"
+        ? catalog.faqs.some((faq) => faq.published && faq.departmentId === department.id)
+        : catalog.contents.some(
+            (item) => item.categoryId === category.id && item.departmentId === department.id && item.published,
+          ),
+    )
+    .sort((a, b) => a.sortOrder - b.sortOrder);
   return (
     <>
       <button className="back-btn" onClick={() => go("/")}>
@@ -536,29 +544,39 @@ function PdfScreen({
   );
 }
 
-function FaqScreen({ catalog, go }: { catalog: Catalog; go: (path: string) => void }) {
-  const faqs = catalog.faqs.filter((item) => item.published).sort((a, b) => a.sortOrder - b.sortOrder);
+function FaqScreen({
+  catalog,
+  slug,
+  departmentId,
+  go,
+}: {
+  catalog: Catalog;
+  slug: string;
+  departmentId: string;
+  go: (path: string) => void;
+}) {
+  const category = findCategory(catalog, slug);
+  const department = catalog.departments.find((item) => item.id === departmentId);
+  const faqs = catalog.faqs
+    .filter((item) => item.published && item.departmentId === departmentId)
+    .sort((a, b) => a.sortOrder - b.sortOrder);
   const [open, setOpen] = useState<string>("");
-  if (faqs.length === 0) return <Preparing go={go} title="よくある質問" />;
+  if (!category || !department) return <Missing go={go} />;
+  if (faqs.length === 0) return <Preparing go={go} title={category.name} />;
   return (
     <>
-      <button className="back-btn" onClick={() => go("/")}>
-        ＜ 最初の画面にもどる
+      <button className="back-btn" onClick={() => go(`/c/${category.slug}`)}>
+        ＜ 診療科を選びなおす
       </button>
-      <h1 className="page-title">よくある質問</h1>
+      <p className="page-kicker">{category.name}</p>
+      <h1 className="page-title">{department.name}</h1>
       <p className="page-sub">知りたい質問を押してください</p>
-      {faqs.map((item) => {
-        const department = catalog.departments.find((row) => row.id === item.departmentId);
-        return (
-          <div className="faq-card" key={item.id}>
-            <button onClick={() => setOpen(open === item.id ? "" : item.id)}>
-              {department ? `${department.name}　` : ""}
-              {item.question}
-            </button>
-            {open === item.id ? <p>{item.answer}</p> : null}
-          </div>
-        );
-      })}
+      {faqs.map((item) => (
+        <div className="faq-card" key={item.id}>
+          <button onClick={() => setOpen(open === item.id ? "" : item.id)}>{item.question}</button>
+          {open === item.id ? <p>{item.answer}</p> : null}
+        </div>
+      ))}
     </>
   );
 }

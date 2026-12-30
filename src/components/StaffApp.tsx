@@ -347,11 +347,15 @@ function OfflinePanel({ catalog }: { catalog: Catalog }) {
     setMessage("保存しています…");
     try {
       await fetchCatalogOnline();
-      const paths = ["/", "/staff", "/faq", ...catalog.categories.map((category) => `/c/${category.slug}`)];
+      const paths = ["/", "/staff", ...catalog.categories.map((category) => `/c/${category.slug}`)];
       for (const item of catalog.contents.filter((row) => row.published)) {
         const category = catalog.categories.find((row) => row.id === item.categoryId);
         if (category) paths.push(`/c/${category.slug}/${item.departmentId}`);
         paths.push(category?.kind === "pdf" && item.videoKind === "none" ? `/pdf/${item.id}` : `/watch/${item.id}`);
+      }
+      for (const faq of catalog.faqs.filter((row) => row.published)) {
+        const category = catalog.categories.find((row) => row.kind === "faq");
+        if (category) paths.push(`/c/${category.slug}/${faq.departmentId}`);
       }
       await warmAppShell(paths);
       for (const item of catalog.contents) {
@@ -668,28 +672,37 @@ function CategoryManager({ catalog, online, onReload }: { catalog: Catalog; onli
 }
 
 function FaqManager({ catalog, online, onReload }: { catalog: Catalog; online: boolean; onReload: () => Promise<void> }) {
-  const [form, setForm] = useState({ id: "", question: "", answer: "", departmentId: "", sortOrder: 1, published: true });
+  const defaultDepartmentId = catalog.departments[0]?.id ?? "";
+  const emptyFaq = { id: "", question: "", answer: "", departmentId: defaultDepartmentId, sortOrder: 1, published: true };
+  const [form, setForm] = useState(emptyFaq);
+  const [message, setMessage] = useState("");
   async function save(event: FormEvent) {
     event.preventDefault();
+    setMessage("");
     const response = await staffFetch(form.id ? `/api/staff/faqs/${form.id}` : "/api/staff/faqs", {
       method: form.id ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(form),
     });
-    if (response.ok) {
-      setForm({ id: "", question: "", answer: "", departmentId: "", sortOrder: 1, published: true });
-      await onReload();
+    const data = (await response.json().catch(() => ({}))) as { error?: string };
+    if (!response.ok) {
+      setMessage(data.error || "質問を保存できませんでした。");
+      return;
     }
+    setForm({ ...emptyFaq, departmentId: catalog.departments[0]?.id ?? "" });
+    setMessage("保存しました。");
+    await onReload();
   }
   function edit(item: FaqItem) {
     setForm({
       id: item.id,
       question: item.question,
       answer: item.answer,
-      departmentId: item.departmentId ?? "",
+      departmentId: item.departmentId,
       sortOrder: item.sortOrder,
       published: item.published,
     });
+    setMessage("");
   }
   return (
     <section className="staff-card">
@@ -697,21 +710,22 @@ function FaqManager({ catalog, online, onReload }: { catalog: Catalog; online: b
       <form onSubmit={save}>
         <label className="field">質問<input value={form.question} onChange={(e) => setForm({ ...form, question: e.target.value })} required /></label>
         <label className="field">答え<textarea value={form.answer} onChange={(e) => setForm({ ...form, answer: e.target.value })} required /></label>
-        <label className="field">診療科（任意）
-          <select value={form.departmentId} onChange={(e) => setForm({ ...form, departmentId: e.target.value })}>
-            <option value="">指定なし</option>
+        <label className="field">診療科
+          <select value={form.departmentId} onChange={(e) => setForm({ ...form, departmentId: e.target.value })} required>
+            <option value="">選んでください</option>
             {catalog.departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
           </select>
         </label>
         <label className="field">表示順<input type="number" value={form.sortOrder} onChange={(e) => setForm({ ...form, sortOrder: Number(e.target.value) })} /></label>
         <label className="row"><input type="checkbox" checked={form.published} onChange={(e) => setForm({ ...form, published: e.target.checked })} /> 公開する</label>
+        {message ? <p className="notice">{message}</p> : null}
         <button className="solid-btn" disabled={!online && !isStaticEdition()}>{form.id ? "質問を更新" : "質問を追加"}</button>
       </form>
       {catalog.faqs.map((item) => (
         <div className="item-row" key={item.id}>
           <div>
             <strong>{item.question}</strong>
-            <div>{item.published ? "公開中" : "非公開"}</div>
+            <div>{catalog.departments.find((department) => department.id === item.departmentId)?.name ?? "診療科未設定"}　{item.published ? "公開中" : "非公開"}</div>
           </div>
           <div className="row">
             <button className="ghost-btn" type="button" onClick={() => edit(item)}>編集</button>

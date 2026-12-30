@@ -36,7 +36,7 @@ export type ContentItem = {
 
 export type FaqItem = {
   id: string;
-  departmentId: string | null;
+  departmentId: string;
   question: string;
   answer: string;
   sortOrder: number;

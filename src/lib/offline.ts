@@ -1,3 +1,4 @@
+import { normalizeFaqDepartments } from "./faq-departments";
 import { isStaticEdition, withBase } from "./site";
 import { loadStaticCatalog, recordStaticView } from "./static-store";
 import type { Catalog } from "./types";
@@ -57,7 +58,10 @@ export async function loadCachedCatalog(): Promise<Catalog | null> {
   const tx = db.transaction("catalog", "readonly");
   const value = await new Promise<Catalog | null>((resolve, reject) => {
     const req = tx.objectStore("catalog").get("latest");
-    req.onsuccess = () => resolve((req.result as Catalog | undefined) ?? null);
+    req.onsuccess = () => {
+      const stored = req.result as Catalog | undefined;
+      resolve(stored ? normalizeFaqDepartments(stored) : null);
+    };
     req.onerror = () => reject(req.error);
   });
   db.close();

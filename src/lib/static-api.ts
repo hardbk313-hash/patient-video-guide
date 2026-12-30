@@ -290,9 +290,13 @@ async function saveFaq(id: string | null, body: Record<string, unknown>): Promis
   const answer = text(body.answer, 2000);
   if (!question || !answer) return json({ error: "質問と答えを入力してください。" }, 400);
   const catalog = await loadStaticCatalog(true);
+  const departmentId = text(body.departmentId, 80);
+  if (!departmentId || !catalog.departments.some((item) => item.id === departmentId)) {
+    return json({ error: "診療科を選んでください。" }, 400);
+  }
   const next: FaqItem = {
     id: id ?? newStaticId("faq"),
-    departmentId: text(body.departmentId, 80) || null,
+    departmentId,
     question,
     answer,
     sortOrder: Number(body.sortOrder) || 0,

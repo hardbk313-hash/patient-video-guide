@@ -28,13 +28,15 @@ export async function DELETE(request: Request, context: { params: Promise<{ id: 
   }
   const { id } = await context.params;
   const used = await sql<{ n: string }>(
-    "select count(*)::text as n from contents where department_id = $1",
+    `select (
+       (select count(*) from contents where department_id = $1) +
+       (select count(*) from faqs where department_id = $1)
+     )::text as n`,
     [id],
   );
   if (Number(used[0]?.n ?? 0) > 0) {
-    return NextResponse.json({ error: "この診療科の資料があるため削除できません。先に資料を移すか削除してください。" }, { status: 409 });
+    return NextResponse.json({ error: "この診療科の資料または質問があるため削除できません。先に移すか削除してください。" }, { status: 409 });
   }
-  await sql("update faqs set department_id = null where department_id = $1", [id]);
   await sql("delete from departments where id = $1", [id]);
   return NextResponse.json({ ok: true });
 }
