@@ -10,6 +10,7 @@ import {
   recordView,
   saveLocalFile,
 } from "@/lib/offline";
+import { samplePublicFile } from "@/lib/sample-content";
 import { appHref, isStaticEdition, readAppPath, withBase } from "@/lib/site";
 import type { Catalog, Category, ContentItem } from "@/lib/types";
 import { BedIcon, ExamIcon, FaqIcon, HomeIcon, PdfIcon, SurgeryIcon } from "./Icons";
@@ -372,9 +373,10 @@ function VideoBlock({ item, offline }: { item: ContentItem; offline: boolean }) 
           if (!cancelled) setSrc(objectUrl);
           return;
         }
+        const sample = samplePublicFile(item.videoFileId, item.id);
         if (isStaticEdition()) {
-          if (item.id === "item-femur" || item.videoFileId === "media-sample-femur") {
-            setSrc(withBase("/seed/sample.mp4"));
+          if (sample?.mime.startsWith("video/")) {
+            setSrc(withBase(sample.path));
             return;
           }
           setMessage("この動画は、まだこの端末に保存されていません。職員にお声がけください。");
@@ -387,16 +389,17 @@ function VideoBlock({ item, offline }: { item: ContentItem; offline: boolean }) 
         setSrc(withBase(`/api/media/${item.videoFileId}`));
         return;
       }
-      if (item.id === "item-femur") {
+      const sampleVideo = samplePublicFile(item.videoFileId, item.id);
+      if (sampleVideo?.mime.startsWith("video/")) {
         if (isStaticEdition()) {
-          setSrc(withBase("/seed/sample.mp4"));
+          setSrc(withBase(sampleVideo.path));
           return;
         }
         if (offline) {
           setMessage("この動画は、まだこの端末に保存されていません。職員にお声がけください。");
           return;
         }
-        setSrc(withBase("/seed/sample.mp4"));
+        setSrc(withBase(sampleVideo.path));
         return;
       }
       if (item.videoKind === "url" && item.videoUrl) {
@@ -485,6 +488,8 @@ function PdfAction({ item, offline }: { item: ContentItem; offline: boolean }) {
           return;
         }
         if (isStaticEdition()) {
+          const sample = samplePublicFile(item.pdfFileId, item.id);
+          if (sample?.mime === "application/pdf") setHref(withBase(sample.path));
           setReady(true);
           return;
         }
@@ -559,6 +564,11 @@ function PdfScreen({
           return;
         }
         if (isStaticEdition()) {
+          const sample = samplePublicFile(item!.pdfFileId, item!.id);
+          if (sample?.mime === "application/pdf") {
+            setHref(withBase(sample.path));
+            return;
+          }
           setMessage("このPDFは、まだこの端末に保存されていません。職員にお声がけください。");
           return;
         }

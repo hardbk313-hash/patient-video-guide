@@ -1,9 +1,7 @@
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import { sql } from "@/lib/db";
 import { isStaffRequest } from "@/lib/auth";
 import { mediaIsPublic } from "@/lib/catalog";
-import { ensureSeedMedia, SAMPLE_MEDIA_ID } from "@/lib/seed";
+import { ensureSeedMedia, readSeedFallback } from "@/lib/seed";
 import { readUpload } from "@/lib/uploads";
 
 export const runtime = "nodejs";
@@ -68,19 +66,16 @@ async function serveMedia(request: Request, context: { params: Promise<{ id: str
   if (stored && row) {
     row = { ...row, bytes: stored, size: stored.length };
   }
-  if (!row && id === SAMPLE_MEDIA_ID) {
-    const candidates = [
-      path.join(process.cwd(), "public", "seed", "sample.mp4"),
-      path.join(process.cwd(), "seed", "sample.mp4"),
-    ];
-    for (const candidate of candidates) {
-      try {
-        const bytes = await readFile(candidate);
-        row = { mime: "video/mp4", size: bytes.length, bytes, filename: "sample-femur.mp4", storage_path: null };
-        break;
-      } catch {
-        // try the next deployed location
-      }
+  if (!row) {
+    const fallback = await readSeedFallback(id);
+    if (fallback) {
+      row = {
+        mime: fallback.mime,
+        size: fallback.bytes.length,
+        bytes: fallback.bytes,
+        filename: fallback.filename,
+        storage_path: null,
+      };
     }
   }
   if (!row?.bytes) return new Response("見つかりません", { status: 404 });

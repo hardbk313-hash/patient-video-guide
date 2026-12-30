@@ -133,9 +133,26 @@ export async function mediaIsPublic(mediaId: string): Promise<boolean> {
     [mediaId],
   );
   if (rows.length > 0) return true;
-  if (mediaId !== "media-sample-femur") return false;
+  const sampleItem =
+    mediaId === "media-sample-femur"
+      ? "item-femur"
+      : mediaId === "media-sample-mri"
+        ? "item-sample-mri"
+        : mediaId === "media-sample-admission"
+          ? "item-sample-admission"
+          : mediaId === "media-sample-surgery-notes"
+            ? "item-sample-pdf"
+            : "";
+  if (!sampleItem) return false;
   const sample = await sql<{ ok: number }>(
-    "select 1 as ok from contents where id = 'item-femur' and published = true limit 1",
+    "select 1 as ok from contents where id = $1 and published = true limit 1",
+    [sampleItem],
   );
-  return sample.length > 0;
+  if (sample.length > 0) return true;
+  if (mediaId !== "media-sample-surgery-notes") return false;
+  const femur = await sql<{ ok: number }>(
+    "select 1 as ok from contents where id = 'item-femur' and published = true and pdf_file_id = $1 limit 1",
+    [mediaId],
+  );
+  return femur.length > 0;
 }

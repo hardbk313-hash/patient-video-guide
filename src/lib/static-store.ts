@@ -1,5 +1,13 @@
 import { normalizeFaqDepartments } from "./faq-departments";
 import { openOfflineDb, saveMedia, getMedia } from "./offline";
+import {
+  SAMPLE_CONTENTS,
+  SAMPLE_FAQS,
+  SAMPLE_PDF_MEDIA_ID,
+  SAMPLE_PUBLIC_FILES,
+  SAMPLE_SEED_VERSION,
+  sampleDepartmentId,
+} from "./sample-content";
 import { withBase } from "./site";
 import type { Catalog, Category, ContentItem, Department, FaqItem } from "./types";
 
@@ -18,10 +26,10 @@ function txDone(tx: IDBTransaction): Promise<void> {
 function seedCatalog(): StaticCatalog {
   const categories: Category[] = [
     { id: "cat-surgery", slug: "surgery", name: "手術の説明動画", kind: "video", sortOrder: 1, publishedCount: 1 },
-    { id: "cat-exam", slug: "exam", name: "検査の説明動画", kind: "video", sortOrder: 2, publishedCount: 0 },
-    { id: "cat-admission", slug: "admission", name: "入院案内の動画", kind: "video", sortOrder: 3, publishedCount: 0 },
-    { id: "cat-pdf", slug: "pdf", name: "説明の資料（PDF）", kind: "pdf", sortOrder: 4, publishedCount: 0 },
-    { id: "cat-faq", slug: "faq", name: "よくある質問", kind: "faq", sortOrder: 5, publishedCount: 0 },
+    { id: "cat-exam", slug: "exam", name: "検査の説明動画", kind: "video", sortOrder: 2, publishedCount: 1 },
+    { id: "cat-admission", slug: "admission", name: "入院案内の動画", kind: "video", sortOrder: 3, publishedCount: 1 },
+    { id: "cat-pdf", slug: "pdf", name: "説明の資料（PDF）", kind: "pdf", sortOrder: 4, publishedCount: 1 },
+    { id: "cat-faq", slug: "faq", name: "よくある質問", kind: "faq", sortOrder: 5, publishedCount: SAMPLE_FAQS.length },
   ];
   const departments: Department[] = [{ id: "dept-ortho", name: "整形外科", sortOrder: 1 }];
   const contents: ContentItem[] = [
@@ -37,13 +45,47 @@ function seedCatalog(): StaticCatalog {
       videoFileId: SAMPLE_MEDIA_ID,
       videoUrl: null,
       videoMime: "video/mp4",
-      pdfKind: "none",
-      pdfFileId: null,
+      pdfKind: "upload",
+      pdfFileId: SAMPLE_PDF_MEDIA_ID,
       pdfUrl: null,
       viewCount: 0,
     },
+    ...SAMPLE_CONTENTS.map((item) => ({
+      ...item,
+      departmentId: "dept-ortho",
+      videoMime: item.videoKind === "upload" ? "video/mp4" : null,
+      viewCount: 0,
+    })),
   ];
-  return { categories, departments, contents, faqs: [], generatedAt: new Date().toISOString() };
+  const faqs: FaqItem[] = SAMPLE_FAQS.map((item) => ({ ...item, departmentId: "dept-ortho" }));
+  return { categories, departments, contents, faqs, generatedAt: new Date().toISOString() };
+}
+
+function applySampleSeed(catalog: StaticCatalog): StaticCatalog {
+  const departmentId = sampleDepartmentId(catalog);
+  if (!departmentId) return catalog;
+  const contents = catalog.contents.map((item) => ({ ...item }));
+  for (const sample of SAMPLE_CONTENTS) {
+    if (!catalog.categories.some((category) => category.id === sample.categoryId)) continue;
+    if (contents.some((item) => item.id === sample.id)) continue;
+    contents.push({
+      ...sample,
+      departmentId,
+      videoMime: sample.videoKind === "upload" ? "video/mp4" : null,
+      viewCount: 0,
+    });
+  }
+  const femur = contents.find((item) => item.id === "item-femur");
+  if (femur && femur.pdfKind === "none" && !femur.pdfFileId) {
+    femur.pdfKind = "upload";
+    femur.pdfFileId = SAMPLE_PDF_MEDIA_ID;
+  }
+  const faqs = [...catalog.faqs];
+  for (const sample of SAMPLE_FAQS) {
+    if (faqs.some((item) => item.id === sample.id)) continue;
+    faqs.push({ ...sample, departmentId });
+  }
+  return { ...catalog, contents, faqs };
 }
 
 function recount(catalog: StaticCatalog): StaticCatalog {
@@ -103,37 +145,50 @@ async function writeMeta(key: string, value: unknown): Promise<void> {
   db.close();
 }
 
-async function ensureSampleVideo(): Promise<void> {
-  const existing = await getMedia(SAMPLE_MEDIA_ID);
-  if (existing) return;
-  try {
-    const response = await fetch(withBase("/seed/sample.mp4"));
-    if (!response.ok) return;
-    const blob = await response.blob();
-    await saveMedia({
-      id: SAMPLE_MEDIA_ID,
-      blob,
-      mime: "video/mp4",
-      filename: "sample-femur.mp4",
-      savedAt: new Date().toISOString(),
-      localOnly: false,
-      contentId: "item-femur",
-      role: "video",
-    });
-  } catch {
-    // The sample file can still play from the static asset while the device is online.
+async function ensureSampleMedia(): Promise<void> {
+  for (const [id, file] of Object.entries(SAMPLE_PUBLIC_FILES)) {
+    const existing = await getMedia(id);
+    if (existing) continue;
+    try {
+      const response = await fetch(withBase(file.path));
+      if (!response.ok) continue;
+      const blob = await response.blob();
+      await saveMedia({
+        id,
+        blob,
+        mime: file.mime,
+        filename: file.filename,
+        savedAt: new Date().toISOString(),
+        localOnly: false,
+        contentId: id === SAMPLE_MEDIA_ID ? "item-femur" : undefined,
+        role: file.mime === "application/pdf" ? "pdf" : "video",
+      });
+    } catch {
+      // The sample file can still play from the static asset while the device is online.
+    }
   }
 }
 
 export async function ensureStaticSeed(): Promise<StaticCatalog> {
   const current = await readCatalog();
-  const catalog = normalizeFaqDepartments(current ?? seedCatalog());
-  const changed =
-    !current ||
-    catalog.departments.length !== current.departments.length ||
-    catalog.faqs.some((faq) => current.faqs.find((row) => row.id === faq.id)?.departmentId !== faq.departmentId);
-  if (changed) await writeCatalog(catalog);
-  await ensureSampleVideo();
+  let catalog = normalizeFaqDepartments(current ?? seedCatalog());
+  const version = (await readMeta<number>("sampleSeedVersion")) ?? 0;
+  if (!current) {
+    catalog = seedCatalog();
+    await writeCatalog(catalog);
+    await writeMeta("sampleSeedVersion", SAMPLE_SEED_VERSION);
+  } else {
+    if (version < SAMPLE_SEED_VERSION) catalog = applySampleSeed(catalog);
+    const changed =
+      version < SAMPLE_SEED_VERSION ||
+      catalog.departments.length !== current.departments.length ||
+      catalog.faqs.some((faq) => current.faqs.find((row) => row.id === faq.id)?.departmentId !== faq.departmentId) ||
+      catalog.contents.length !== current.contents.length ||
+      catalog.faqs.length !== current.faqs.length;
+    if (changed) await writeCatalog(catalog);
+    if (version < SAMPLE_SEED_VERSION) await writeMeta("sampleSeedVersion", SAMPLE_SEED_VERSION);
+  }
+  await ensureSampleMedia();
   return (await readCatalog()) ?? catalog;
 }
 

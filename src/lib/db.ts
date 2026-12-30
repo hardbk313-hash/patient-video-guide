@@ -12,6 +12,8 @@ import {
   VIEW_COUNT_SQL,
   FAQ_DEPARTMENT_MIGRATION_NAME,
   FAQ_DEPARTMENT_SQL,
+  SAMPLE_CONTENTS_MIGRATION_NAME,
+  SAMPLE_CONTENTS_SQL,
 } from "./schema-sql";
 
 const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
@@ -36,6 +38,7 @@ async function ensurePostgresSchema(): Promise<void> {
       { name: VIEW_COUNT_MIGRATION_NAME, sql: VIEW_COUNT_SQL },
       { name: UPLOAD_STORAGE_MIGRATION_NAME, sql: UPLOAD_STORAGE_SQL },
       { name: FAQ_DEPARTMENT_MIGRATION_NAME, sql: FAQ_DEPARTMENT_SQL },
+      { name: SAMPLE_CONTENTS_MIGRATION_NAME, sql: SAMPLE_CONTENTS_SQL },
     ];
     for (const migration of pending) {
       const done = await client.query<{ name: string }>("select name from schema_migrations where name = $1", [
@@ -107,6 +110,7 @@ async function startLocal(): Promise<PGlite> {
       { name: VIEW_COUNT_MIGRATION_NAME, sql: VIEW_COUNT_SQL },
       { name: UPLOAD_STORAGE_MIGRATION_NAME, sql: UPLOAD_STORAGE_SQL },
       { name: FAQ_DEPARTMENT_MIGRATION_NAME, sql: FAQ_DEPARTMENT_SQL },
+      { name: SAMPLE_CONTENTS_MIGRATION_NAME, sql: SAMPLE_CONTENTS_SQL },
     ];
     for (const migration of embedded) {
       if (done.has(migration.name)) continue;
